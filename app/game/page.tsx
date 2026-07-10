@@ -242,9 +242,9 @@ export default function GamePage() {
 
         {/* Hint sentence banner */}
         {hintSentence && gameState === "PLAYING" && (
-          <div className="mb-4 bg-amber-900/30 border border-amber-600/50 rounded-lg px-4 py-3 text-sm text-amber-200 flex gap-2 items-start animate-modal-in">
+          <div className="mb-4 bg-[#2a1a00] border-2 border-amber-500 rounded-lg px-4 py-3 text-sm text-amber-100 flex gap-2 items-start animate-modal-in shadow-lg">
             <Lightbulb size={16} className="text-amber-400 flex-shrink-0 mt-0.5" />
-            <p><span className="font-semibold text-amber-400">Hint: </span>{hintSentence}</p>
+            <p><span className="font-bold text-amber-400">Hint: </span>{hintSentence}</p>
           </div>
         )}
 
@@ -433,37 +433,37 @@ export default function GamePage() {
 
       {/* Hint Confirmation Modal */}
       {showHintConfirm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-modal-in">
-          <div className="bg-[var(--color-antique-paper)] border border-amber-600/60 p-8 rounded-xl shadow-2xl max-w-sm w-full mx-4 text-center">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-modal-in">
+          <div className="bg-[#1c1008] border-2 border-amber-500 p-8 rounded-xl shadow-2xl max-w-sm w-full mx-4 text-center">
             {/* Icon */}
-            <div className="w-16 h-16 rounded-full bg-amber-900/30 border-2 border-amber-500/60 flex items-center justify-center mx-auto mb-5">
-              <Lightbulb size={28} className="text-amber-400" />
+            <div className="w-16 h-16 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center mx-auto mb-5">
+              <Lightbulb size={28} className="text-amber-300" />
             </div>
 
-            <h2 className="text-2xl font-serif text-[var(--color-primary)] mb-2">Use a Hint?</h2>
-            <p className="text-[var(--color-on-surface-variant)] text-sm mb-5">
+            <h2 className="text-2xl font-serif text-amber-200 mb-2">Use a Hint?</h2>
+            <p className="text-amber-100/70 text-sm mb-5">
               You'll receive a contextual sentence clue about the word.
             </p>
 
             {/* Warning box */}
-            <div className="bg-orange-900/25 border border-orange-500/40 rounded-lg px-4 py-3 mb-6 text-left">
-              <p className="text-orange-300 text-sm font-semibold mb-1">⚠ Time Penalty</p>
-              <p className="text-orange-200/80 text-xs leading-relaxed">
-                Using a hint will add <strong className="text-orange-300">+20 seconds</strong> to your current time.
-                This hint can only be used <strong className="text-orange-300">once per game</strong>.
+            <div className="bg-red-950 border border-red-500 rounded-lg px-4 py-3 mb-6 text-left">
+              <p className="text-red-300 text-sm font-bold mb-1">⚠ Time Penalty</p>
+              <p className="text-red-200 text-xs leading-relaxed">
+                Using a hint will add <strong className="text-white">+20 seconds</strong> to your current time.
+                This hint can only be used <strong className="text-white">once per game</strong>.
               </p>
             </div>
 
             <div className="flex gap-3">
               <button
                 onClick={cancelHint}
-                className="flex-1 border border-[var(--color-sepia)] text-[var(--color-on-surface-variant)] font-bold py-3 rounded-lg hover:bg-[var(--color-surface-variant)] transition-colors"
+                className="flex-1 border border-amber-700 text-amber-300 font-bold py-3 rounded-lg hover:bg-amber-900/40 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmHint}
-                className="flex-1 bg-amber-700 hover:bg-amber-600 text-white font-bold py-3 rounded-lg transition-colors"
+                className="flex-1 bg-amber-500 hover:bg-amber-400 text-black font-bold py-3 rounded-lg transition-colors"
               >
                 Use Hint
               </button>
