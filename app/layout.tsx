@@ -14,7 +14,7 @@ const hankenGrotesk = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Antiquarian Logic",
+  title: "Rizal Wordle",
   description: "A scholarly word game.",
 };
 
