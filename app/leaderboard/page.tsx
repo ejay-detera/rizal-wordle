@@ -30,6 +30,24 @@ export default function LeaderboardPage() {
     fetchLeaderboard(0);
   }, []);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel('public:game_results')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'game_results' },
+        () => {
+          // Refresh the leaderboard when someone finishes a game
+          fetchLeaderboard(page);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [page]);
+
   const fetchLeaderboard = async (pageIndex: number) => {
     setLoading(true);
     try {
