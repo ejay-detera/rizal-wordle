@@ -5,9 +5,17 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getRandomWord, isValidWord } from "@/lib/words";
 import { evaluateGuess, formatTime, TileState } from "@/lib/gameUtils";
-import { Trophy, HelpCircle, BarChart3, Share2 } from "lucide-react";
+import { WORD_HINTS } from "@/lib/wordHints";
+import { Trophy, HelpCircle, BarChart3, Share2, Lightbulb } from "lucide-react";
+import Toast from "@/components/Toast";
 
 type GameState = "START" | "PLAYING" | "WON" | "LOST";
+
+interface ToastItem {
+  id: number;
+  message: string;
+  type: "error" | "warning" | "success";
+}
 
 export default function GamePage() {
   const router = useRouter();
@@ -26,6 +34,27 @@ export default function GamePage() {
   const [showHelp, setShowHelp] = useState(false);
 
   const [invalidShake, setInvalidShake] = useState(false);
+
+  // Hint state
+  const [hintUsed, setHintUsed] = useState(false);
+  const [showHintConfirm, setShowHintConfirm] = useState(false);
+  const [hintSentence, setHintSentence] = useState<string | null>(null);
+  const [hintPenaltyFlash, setHintPenaltyFlash] = useState(false);
+
+  // Toast state
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const addToast = useCallback(
+    (message: string, type: ToastItem["type"] = "error") => {
+      const id = Date.now() + Math.random();
+      setToasts((prev) => [...prev, { id, message, type }]);
+    },
+    []
+  );
+
+  const removeToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   useEffect(() => {
     const user = localStorage.getItem("rizal_username");
@@ -56,6 +85,10 @@ export default function GamePage() {
     setSecondsElapsed(0);
     setGameState("PLAYING");
     setTimerActive(true);
+    setHintUsed(false);
+    setHintSentence(null);
+    setShowHintConfirm(false);
+    setToasts([]);
   };
 
   const handleKeyPress = useCallback(
@@ -68,6 +101,7 @@ export default function GamePage() {
         if (!isValidWord(currentGuess)) {
           setInvalidShake(true);
           setTimeout(() => setInvalidShake(false), 400);
+          addToast("That word isn't on the words list!", "error");
           return;
         }
 
@@ -86,7 +120,7 @@ export default function GamePage() {
         setCurrentGuess((prev) => prev + key);
       }
     },
-    [currentGuess, gameState, guesses, targetWord]
+    [currentGuess, gameState, guesses, targetWord, addToast]
   );
 
   useEffect(() => {
@@ -122,6 +156,28 @@ export default function GamePage() {
     }
   };
 
+  // Hint handlers
+  const requestHint = () => {
+    if (hintUsed || gameState !== "PLAYING") return;
+    setShowHintConfirm(true);
+  };
+
+  const confirmHint = () => {
+    setShowHintConfirm(false);
+    setHintUsed(true);
+    const sentence = WORD_HINTS[targetWord] ?? `The word has ${targetWord.length} letters and is related to José Rizal.`;
+    setHintSentence(sentence);
+    // Add 20 second penalty
+    setSecondsElapsed((s) => s + 20);
+    setHintPenaltyFlash(true);
+    setTimeout(() => setHintPenaltyFlash(false), 1000);
+    addToast("+20 seconds added as hint penalty!", "warning");
+  };
+
+  const cancelHint = () => {
+    setShowHintConfirm(false);
+  };
+
   if (!mounted) return null;
 
   // Compute keyboard letter states
@@ -138,17 +194,59 @@ export default function GamePage() {
 
   return (
     <>
+      {/* Toast container */}
+      <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-full max-w-sm px-4">
+        {toasts.map((toast) => (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            type={toast.type}
+            onDismiss={() => removeToast(toast.id)}
+          />
+        ))}
+      </div>
+
       <div className="flex flex-col h-full w-full max-w-lg mx-auto px-4 relative z-10 py-6">
         {/* Header */}
         <header className="flex justify-between items-center mb-8 bg-[var(--color-antique-paper)] p-3 rounded-lg border border-[var(--color-sepia)] shadow-sm">
           <div className="font-serif font-bold text-lg text-[var(--color-primary)]">GROUP# 4 RIZAL</div>
-          <div className="font-sans font-bold text-xl w-16 text-center tabular-nums text-[var(--color-ink-black)]">
+          <div
+            className={`font-sans font-bold text-xl w-16 text-center tabular-nums transition-colors duration-300 ${
+              hintPenaltyFlash ? "text-orange-500 scale-125" : "text-[var(--color-ink-black)]"
+            }`}
+          >
             {formatTime(secondsElapsed)}
           </div>
           <div className="flex gap-4">
-            <button onClick={() => setShowHelp(true)} title="Help"><HelpCircle size={20} className="text-[var(--color-secondary)] hover:text-[var(--color-primary)] transition-colors" /></button>
+            {/* Hint Button */}
+            <button
+              onClick={requestHint}
+              disabled={hintUsed || gameState !== "PLAYING"}
+              title={hintUsed ? "Hint already used" : "Use Hint (+20s penalty)"}
+              className={`relative transition-colors ${
+                hintUsed || gameState !== "PLAYING"
+                  ? "opacity-40 cursor-not-allowed"
+                  : "hover:text-[var(--color-primary)] text-amber-500"
+              }`}
+            >
+              <Lightbulb size={20} />
+              {hintUsed && (
+                <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
+              )}
+            </button>
+            <button onClick={() => setShowHelp(true)} title="Help">
+              <HelpCircle size={20} className="text-[var(--color-secondary)] hover:text-[var(--color-primary)] transition-colors" />
+            </button>
           </div>
         </header>
+
+        {/* Hint sentence banner */}
+        {hintSentence && gameState === "PLAYING" && (
+          <div className="mb-4 bg-amber-900/30 border border-amber-600/50 rounded-lg px-4 py-3 text-sm text-amber-200 flex gap-2 items-start animate-modal-in">
+            <Lightbulb size={16} className="text-amber-400 flex-shrink-0 mt-0.5" />
+            <p><span className="font-semibold text-amber-400">Hint: </span>{hintSentence}</p>
+          </div>
+        )}
 
         {/* Board */}
         <div className="flex-1 flex flex-col items-center justify-center mb-8">
@@ -279,6 +377,12 @@ export default function GamePage() {
                 <div className="text-3xl font-bold">{formatTime(secondsElapsed)}</div>
                 <div className="text-xs uppercase tracking-wider text-[var(--color-secondary)]">Time</div>
               </div>
+              {hintUsed && (
+                <div className="flex flex-col items-center">
+                  <div className="text-3xl font-bold text-amber-500">+20s</div>
+                  <div className="text-xs uppercase tracking-wider text-[var(--color-secondary)]">Hint</div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-3">
@@ -292,6 +396,7 @@ export default function GamePage() {
           </div>
         </div>
       )}
+
       {/* Help Modal */}
       {showHelp && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 animate-modal-in">
@@ -312,10 +417,57 @@ export default function GamePage() {
                 <div className="w-8 h-8 flex items-center justify-center font-bold text-[var(--color-light-gray)] bg-[var(--color-slate-gray)] rounded-sm">X</div>
                 <span><strong>Absent</strong> letter not in word</span>
               </div>
+              <div className="flex items-center gap-3 border-t border-[var(--color-sepia)] pt-4 mt-2">
+                <div className="w-8 h-8 flex items-center justify-center text-amber-400 bg-amber-900/30 rounded-sm">
+                  <Lightbulb size={16} />
+                </div>
+                <span><strong>Hint</strong> reveals a clue sentence — but adds <strong>+20 seconds</strong> to your time!</span>
+              </div>
             </div>
             <button onClick={() => setShowHelp(false)} className="w-full bg-[var(--color-rizal-brown)] hover:bg-[var(--color-dark-mahogany)] text-white font-bold py-3 rounded-lg transition-colors">
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Hint Confirmation Modal */}
+      {showHintConfirm && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-modal-in">
+          <div className="bg-[var(--color-antique-paper)] border border-amber-600/60 p-8 rounded-xl shadow-2xl max-w-sm w-full mx-4 text-center">
+            {/* Icon */}
+            <div className="w-16 h-16 rounded-full bg-amber-900/30 border-2 border-amber-500/60 flex items-center justify-center mx-auto mb-5">
+              <Lightbulb size={28} className="text-amber-400" />
+            </div>
+
+            <h2 className="text-2xl font-serif text-[var(--color-primary)] mb-2">Use a Hint?</h2>
+            <p className="text-[var(--color-on-surface-variant)] text-sm mb-5">
+              You'll receive a contextual sentence clue about the word.
+            </p>
+
+            {/* Warning box */}
+            <div className="bg-orange-900/25 border border-orange-500/40 rounded-lg px-4 py-3 mb-6 text-left">
+              <p className="text-orange-300 text-sm font-semibold mb-1">⚠ Time Penalty</p>
+              <p className="text-orange-200/80 text-xs leading-relaxed">
+                Using a hint will add <strong className="text-orange-300">+20 seconds</strong> to your current time.
+                This hint can only be used <strong className="text-orange-300">once per game</strong>.
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={cancelHint}
+                className="flex-1 border border-[var(--color-sepia)] text-[var(--color-on-surface-variant)] font-bold py-3 rounded-lg hover:bg-[var(--color-surface-variant)] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmHint}
+                className="flex-1 bg-amber-700 hover:bg-amber-600 text-white font-bold py-3 rounded-lg transition-colors"
+              >
+                Use Hint
+              </button>
+            </div>
           </div>
         </div>
       )}
