@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import Toast, { ToastType } from "@/components/Toast";
+
+interface ToastState {
+  message: string;
+  type: ToastType;
+  key: number; // forces re-mount so the same message can be shown again
+}
 
 export default function LandingPage() {
   const router = useRouter();
@@ -10,6 +17,11 @@ export default function LandingPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const showToast = (message: string, type: ToastType = "error") => {
+    setToast({ message, type, key: Date.now() });
+  };
 
   useEffect(() => {
     // Check if user is already logged in
@@ -48,12 +60,11 @@ export default function LandingPage() {
         .single();
 
       if (existingUser) {
-        // If they just typed their own name again, we can log them back in
-        // or we can say it's taken. The requirements say "cannot change username once in",
-        // "auth is through the username". So if it exists, let's treat it as a "login".
-        localStorage.setItem("rizal_username", existingUser.username);
-        localStorage.setItem("rizal_player_id", existingUser.id);
-        router.push("/game");
+        // Username already taken — show a toast and stop.
+        showToast(
+          `"${cleanUsername}" is already taken. Please choose a different username.`
+        );
+        setLoading(false);
         return;
       }
 
@@ -70,7 +81,7 @@ export default function LandingPage() {
 
       if (insertError) {
         if (insertError.code === '23505') { // unique violation
-          setError("Username already taken, choose another.");
+          showToast(`"${cleanUsername}" is already taken. Please choose a different username.`);
         } else {
           throw insertError;
         }
@@ -159,6 +170,16 @@ export default function LandingPage() {
         </form>
 
       </div>
+
+      {/* Toast notifications */}
+      {toast && (
+        <Toast
+          key={toast.key}
+          message={toast.message}
+          type={toast.type}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </div>
   );
 }
