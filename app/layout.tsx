@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { EB_Garamond, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
-import Grainient from "@/components/Grainient";
+import BackgroundManager from "@/components/BackgroundManager";
 
 const ebGaramond = EB_Garamond({
   variable: "--font-eb-garamond",
@@ -29,13 +29,7 @@ export default function RootLayout({
       className={`${ebGaramond.variable} ${hankenGrotesk.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col relative">
-        <div className="fixed inset-0 -z-10">
-          <Grainient
-            color1="#fff8f0"
-            color2="#f5ebd8"
-            color3="#e3d9c6"
-          />
-        </div>
+        <BackgroundManager />
         <main className="relative z-10 flex-1 flex flex-col">
           {children}
         </main>

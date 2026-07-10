@@ -1,65 +1,164 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+
+export default function LandingPage() {
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // Check if user is already logged in
+    const storedUsername = localStorage.getItem("rizal_username");
+    if (storedUsername) {
+      router.push("/game");
+    } else {
+      // Delay mounting animation until we know they aren't redirecting
+      requestAnimationFrame(() => setMounted(true));
+    }
+  }, [router]);
+
+  const handleStart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanUsername = username.trim();
+    
+    if (!cleanUsername) {
+      setError("Please enter a username.");
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9_]{1,20}$/.test(cleanUsername)) {
+      setError("Username must be 1-20 letters, numbers, or underscores.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      // First, try to fetch to see if it exists
+      const { data: existingUser, error: fetchError } = await supabase
+        .from("players")
+        .select("id, username")
+        .eq("username", cleanUsername)
+        .single();
+
+      if (existingUser) {
+        // If they just typed their own name again, we can log them back in
+        // or we can say it's taken. The requirements say "cannot change username once in",
+        // "auth is through the username". So if it exists, let's treat it as a "login".
+        localStorage.setItem("rizal_username", existingUser.username);
+        localStorage.setItem("rizal_player_id", existingUser.id);
+        router.push("/game");
+        return;
+      }
+
+      if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is "no rows returned"
+        throw fetchError;
+      }
+
+      // If not exists, insert
+      const { data: newUser, error: insertError } = await supabase
+        .from("players")
+        .insert([{ username: cleanUsername }])
+        .select()
+        .single();
+
+      if (insertError) {
+        if (insertError.code === '23505') { // unique violation
+          setError("Username already taken, choose another.");
+        } else {
+          throw insertError;
+        }
+      } else if (newUser) {
+        localStorage.setItem("rizal_username", newUser.username);
+        localStorage.setItem("rizal_player_id", newUser.id);
+        router.push("/game");
+      }
+    } catch (err: any) {
+      console.error("Supabase Error:", err);
+      if (err?.code === '42P01') {
+        setError("Database setup required. Please run the SQL script in your Supabase dashboard.");
+      } else {
+        setError(err?.message || "An error occurred. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!mounted) {
+    return null; // Don't flash UI while checking localStorage
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="flex flex-col flex-1 items-center justify-center p-4">
+      <div className="w-full max-w-md bg-[var(--color-antique-paper)] border border-[var(--color-sepia)] rounded-lg p-8 shadow-xl opacity-0 animate-fade-scale-in">
+        
+        <div className="text-center mb-8">
+          <h1 className="text-5xl font-semibold mb-2 font-serif text-[var(--color-primary)]">
+            GROUP# 4 RIZAL
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-[var(--color-on-surface-variant)] text-lg">
+            A Wordle Game
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="mb-8">
+          <h2 className="text-sm uppercase tracking-widest font-bold mb-4 text-[var(--color-secondary)] text-center">
+            How to Play
+          </h2>
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 flex items-center justify-center font-bold text-white bg-[var(--color-olive-green)] rounded-sm">R</div>
+              <span><strong>Correct</strong> letter in correct spot</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 flex items-center justify-center font-bold text-[var(--color-ink-black)] bg-[var(--color-vintage-gold)] rounded-sm">Z</div>
+              <span><strong>Present</strong> letter in wrong spot</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 flex items-center justify-center font-bold text-[var(--color-light-gray)] bg-[var(--color-slate-gray)] rounded-sm">X</div>
+              <span><strong>Absent</strong> letter not in word</span>
+            </div>
+          </div>
         </div>
-      </main>
+
+        <hr className="border-[var(--color-sepia)] mb-6" />
+
+        <form onSubmit={handleStart} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="username" className="block text-sm font-bold mb-2 uppercase tracking-widest text-[var(--color-secondary)] text-center">
+              Enter your Username
+            </label>
+            <input
+              id="username"
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="e.g. Scholar1896"
+              maxLength={20}
+              className="w-full bg-transparent border border-[var(--color-sepia)] focus:border-[var(--color-rizal-brown)] focus:border-2 rounded-md p-3 text-center outline-none text-lg transition-colors"
+              disabled={loading}
+            />
+          </div>
+          
+          {error && <p className="text-[var(--color-error)] text-sm text-center font-medium">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[var(--color-rizal-brown)] hover:bg-[var(--color-dark-mahogany)] text-[var(--color-antique-paper)] font-bold py-3 px-4 rounded-lg transition-colors mt-2 text-lg disabled:opacity-50"
+          >
+            {loading ? "Loading..." : "Begin"}
+          </button>
+        </form>
+
+      </div>
     </div>
   );
 }
