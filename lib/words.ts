@@ -1,3 +1,5 @@
+import { VALID_WORDS } from "./validWords";
+
 export const RIZAL_WORDS = [
   "RIZAL", "LUZON", "NOVEL", "WRITE", "POEMS", "EXILE", "TRIAL", "DEATH", "SHOOT", "GUARD",
   "MARCH", "LAMPS", "VERSE", "STORY", "SPAIN", "PARIS", "ELIAS", "MARIA", "CLARA", "FRIAR",
@@ -17,5 +19,8 @@ export function getRandomWord(): string {
 }
 
 export function isValidWord(word: string): boolean {
-  return RIZAL_WORDS.includes(word.toUpperCase());
+  // O(1) lookup against the bundled 7,800+ word list — no network call needed.
+  // Also accepts Rizal-specific words that may not be in the standard list.
+  const upper = word.toUpperCase();
+  return VALID_WORDS.has(upper) || RIZAL_WORDS.includes(upper);
 }
